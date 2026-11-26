@@ -288,6 +288,31 @@ async fn minimal_configuration_registers_serves_health_and_unregisters() {
     assert_eq!(gateway.state.deletes.load(Ordering::SeqCst), 1);
 }
 
+#[tokio::test]
+async fn allow_all_cors_is_reported_on_registration() {
+    let gateway = MockGateway::start(MockState::new()).await;
+    let (stop_tx, stop_rx) = oneshot::channel();
+
+    let provider = tokio::spawn(
+        ProviderBuilder::new("cors-provider", "1.0.0")
+            .gateway_client(sdk_client(&gateway.base_url))
+            .allow_all_cors()
+            .register_retry(fast_retry())
+            .run_until(async move {
+                let _ = stop_rx.await;
+            }),
+    );
+
+    let body = wait_for_put(&gateway.state).await;
+    assert_eq!(body["cors"]["allowAll"], true);
+
+    let _ = stop_tx.send(());
+    provider
+        .await
+        .expect("provider task")
+        .expect("provider exits cleanly");
+}
+
 #[utoipa::path(get, path = "/api/hello", responses((status = 200, description = "greeting")))]
 async fn hello() -> &'static str {
     "hello"

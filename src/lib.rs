@@ -36,7 +36,7 @@ pub use health::{DefaultHealthCheck, HealthCheck, HealthCheckFn, HealthFuture, H
 /// Convenience re-export of the thin runtime SDK used for the management calls.
 pub use localgateway_sdk as sdk;
 pub use localgateway_sdk::{
-    GatewayClient, GatewayClientBuilder, PatchOptions, RegisterOptions, SdkError,
+    Cors, GatewayClient, GatewayClientBuilder, PatchOptions, RegisterOptions, SdkError,
 };
 
 #[cfg(feature = "axum")]

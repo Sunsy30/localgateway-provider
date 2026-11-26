@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use localgateway_sdk::api::models::RegistrationResponse;
-use localgateway_sdk::{GatewayClient, RegisterOptions, SdkError};
+use localgateway_sdk::{Cors, GatewayClient, RegisterOptions, SdkError};
 use serde_json::Value;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
@@ -87,6 +87,7 @@ pub struct ProviderBuilder {
     api_info: Option<Value>,
     notify_path: String,
     unregister_on_shutdown: bool,
+    cors: Option<Cors>,
     gateway_client: Option<GatewayClient>,
     register_retry: RegisterRetry,
     health_check: Option<Arc<dyn HealthCheck>>,
@@ -117,6 +118,7 @@ impl ProviderBuilder {
             api_info: None,
             notify_path: DEFAULT_NOTIFY_PATH.to_owned(),
             unregister_on_shutdown: true,
+            cors: None,
             gateway_client: None,
             register_retry: RegisterRetry::default(),
             health_check: None,
@@ -182,6 +184,23 @@ impl ProviderBuilder {
     pub fn unregister_on_shutdown(mut self, unregister_on_shutdown: bool) -> Self {
         self.unregister_on_shutdown = unregister_on_shutdown;
         self
+    }
+
+    /// Register a service-level CORS configuration.
+    ///
+    /// The gateway answers preflight requests and rewrites `Access-Control-*`
+    /// headers, so the business router does not need a CORS layer. Use
+    /// [`Cors::allow_all`] for the one-flag "allow every origin" mode.
+    #[must_use]
+    pub fn cors(mut self, cors: Cors) -> Self {
+        self.cors = Some(cors);
+        self
+    }
+
+    /// Allow every origin, method and request header in one call.
+    #[must_use]
+    pub fn allow_all_cors(self) -> Self {
+        self.cors(Cors::allow_all())
     }
 
     /// Use a preconfigured management client. Defaults to
@@ -356,6 +375,9 @@ impl ProviderBuilder {
         }
         if let Some(probe_timeout_ms) = self.probe_timeout_ms {
             options = options.probe_timeout_ms(probe_timeout_ms);
+        }
+        if let Some(cors) = &self.cors {
+            options = options.cors(cors.clone());
         }
 
         // The listener is already bound; give the adapter a chance to start
